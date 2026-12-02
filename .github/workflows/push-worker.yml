@@ -46,35 +46,7 @@ jobs:
 
       - name: Prepare Cloudflare (storage, keys, workers.dev address)
         if: steps.check.outputs.ready == 'true'
-        run: |
-          set -euo pipefail
-          API="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID"
-          AUTH=(-H "Authorization: Bearer $CLOUDFLARE_API_TOKEN")
-
-          NS=$(curl -fsS "${AUTH[@]}" "$API/storage/kv/namespaces?per_page=100" | jq -r '.result[] | select(.title=="tv-guide-push") | .id' | head -1)
-          if [ -z "$NS" ]; then
-            NS=$(curl -fsS "${AUTH[@]}" -H "Content-Type: application/json" -X POST "$API/storage/kv/namespaces" -d '{"title":"tv-guide-push"}' | jq -r '.result.id')
-          fi
-          echo "KV namespace: $NS"
-          sed -i "s/KV_NAMESPACE_ID/$NS/" wrangler.toml
-
-          CODE=$(curl -sS -o /dev/null -w '%{http_code}' "${AUTH[@]}" "$API/storage/kv/namespaces/$NS/values/vapid")
-          if [ "$CODE" = "404" ]; then
-            node scripts/make-vapid.mjs > /tmp/vapid.json
-            curl -fsS "${AUTH[@]}" -X PUT "$API/storage/kv/namespaces/$NS/values/vapid" --data-binary @/tmp/vapid.json > /dev/null
-            rm /tmp/vapid.json
-            echo "Created new VAPID keys"
-          elif [ "$CODE" != "200" ]; then
-            echo "::error::Could not read KV (HTTP $CODE). Check the API token permissions."; exit 1
-          fi
-
-          SUB=$(curl -sS "${AUTH[@]}" "$API/workers/subdomain" | jq -r '.result.subdomain // empty')
-          if [ -z "$SUB" ]; then
-            SUB="tvguide-$(head -c 4 /dev/urandom | od -An -tx1 | tr -d ' \n')"
-            curl -fsS "${AUTH[@]}" -H "Content-Type: application/json" -X PUT "$API/workers/subdomain" -d "{\"subdomain\":\"$SUB\"}" > /dev/null
-            echo "Registered workers.dev subdomain $SUB"
-          fi
-          echo "WORKER_URL=https://tv-guide-push.$SUB.workers.dev" >> "$GITHUB_ENV"
+        run: node scripts/setup-cloudflare.mjs
 
       - name: Deploy worker
         if: steps.check.outputs.ready == 'true'
@@ -87,14 +59,23 @@ jobs:
         working-directory: .
         run: |
           set -euo pipefail
-          for i in 1 2 3 4 5 6; do curl -fsS "$WORKER_URL/vapid" && break || sleep 10; done
+          git checkout -- push-worker/wrangler.toml
+          git fetch -q origin main
+          git checkout -q -B publish origin/main
           echo "{\"api\":\"$WORKER_URL\"}" > push-config.json
-          if ! git diff --quiet -- push-config.json || ! git ls-files --error-unmatch push-config.json >/dev/null 2>&1; then
+          if [ -n "$(git status --porcelain -- push-config.json)" ]; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add push-config.json
-            git commit -m "Set push service address"
-            for i in 1 2 3; do git pull --rebase origin main && git push origin HEAD:main && break || sleep 5; done
+            git commit -q -m "Set push service address"
+            ok=
+            for i in 1 2 3; do
+              if git push -q origin HEAD:main; then ok=1; break; fi
+              sleep 5; git pull -q --rebase origin main
+            done
+            [ -n "$ok" ] || { echo "::error::Could not push push-config.json to main"; exit 1; }
             curl -sS -X POST -H "Authorization: Bearer ${{ github.token }}" "https://api.github.com/repos/${{ github.repository }}/pages/builds" > /dev/null || true
           fi
-          echo "### Push service is live: $WORKER_URL" >> "$GITHUB_STEP_SUMMARY"
+          # A brand-new workers.dev address can take a few minutes to get its certificate.
+          for i in $(seq 1 18); do curl -fsS "$WORKER_URL/vapid" > /dev/null 2>&1 && { echo "Service answers"; break; } || sleep 10; done
+          echo "### Push service: $WORKER_URL" >> "$GITHUB_STEP_SUMMARY"
