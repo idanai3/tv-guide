@@ -46,35 +46,7 @@ jobs:
 
       - name: Prepare Cloudflare (storage, keys, workers.dev address)
         if: steps.check.outputs.ready == 'true'
-        run: |
-          set -euo pipefail
-          API="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID"
-          AUTH=(-H "Authorization: Bearer $CLOUDFLARE_API_TOKEN")
-
-          NS=$(curl -fsS "${AUTH[@]}" "$API/storage/kv/namespaces?per_page=100" | jq -r '.result[] | select(.title=="tv-guide-push") | .id' | head -1)
-          if [ -z "$NS" ]; then
-            NS=$(curl -fsS "${AUTH[@]}" -H "Content-Type: application/json" -X POST "$API/storage/kv/namespaces" -d '{"title":"tv-guide-push"}' | jq -r '.result.id')
-          fi
-          echo "KV namespace: $NS"
-          sed -i "s/KV_NAMESPACE_ID/$NS/" wrangler.toml
-
-          CODE=$(curl -sS -o /dev/null -w '%{http_code}' "${AUTH[@]}" "$API/storage/kv/namespaces/$NS/values/vapid")
-          if [ "$CODE" = "404" ]; then
-            node scripts/make-vapid.mjs > /tmp/vapid.json
-            curl -fsS "${AUTH[@]}" -X PUT "$API/storage/kv/namespaces/$NS/values/vapid" --data-binary @/tmp/vapid.json > /dev/null
-            rm /tmp/vapid.json
-            echo "Created new VAPID keys"
-          elif [ "$CODE" != "200" ]; then
-            echo "::error::Could not read KV (HTTP $CODE). Check the API token permissions."; exit 1
-          fi
-
-          SUB=$(curl -sS "${AUTH[@]}" "$API/workers/subdomain" | jq -r '.result.subdomain // empty')
-          if [ -z "$SUB" ]; then
-            SUB="tvguide-$(head -c 4 /dev/urandom | od -An -tx1 | tr -d ' \n')"
-            curl -fsS "${AUTH[@]}" -H "Content-Type: application/json" -X PUT "$API/workers/subdomain" -d "{\"subdomain\":\"$SUB\"}" > /dev/null
-            echo "Registered workers.dev subdomain $SUB"
-          fi
-          echo "WORKER_URL=https://tv-guide-push.$SUB.workers.dev" >> "$GITHUB_ENV"
+        run: node scripts/setup-cloudflare.mjs
 
       - name: Deploy worker
         if: steps.check.outputs.ready == 'true'
