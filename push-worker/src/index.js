@@ -11,7 +11,7 @@ const LEAD_MIN = 16; // announce when the game starts within this many minutes (
 const PUSH_HOSTS = /(^|\.)(fcm\.googleapis\.com|push\.apple\.com|push\.services\.mozilla\.com|notify\.windows\.com)$/;
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const cors = {
       'Access-Control-Allow-Origin': env.SITE_ORIGIN,
       'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
@@ -43,14 +43,40 @@ export default {
         await env.SUBS.put(key, JSON.stringify(sub));
         if (isNew && body.welcome) {
           const vapid = await env.SUBS.get('vapid', 'json');
-          if (vapid) await sendPush(sub, {
+          if (vapid) await log(env, { kind: 'welcome', host: new URL(sub.endpoint).hostname, status: await sendPush(sub, {
             title: 'ההתראות פועלות',
             body: 'נודיע לכם רבע שעה לפני כל משחק, גם כשהאתר סגור.',
             tag: 'welcome',
             url: './?tab=sport',
-          }, vapid, env.VAPID_SUBJECT);
+          }, vapid, env.VAPID_SUBJECT) });
         }
         return json({ ok: true, new: isNew });
+      }
+      if (req.method === 'POST' && path === '/test') {
+        // Sends a test alert to one phone 20 seconds from now, so it can be locked first.
+        const body = JSON.parse((await req.text()).slice(0, 4096));
+        const key = 'sub:' + (await hash(String(body.endpoint || '')));
+        const sub = await env.SUBS.get(key, 'json');
+        if (!sub) return json({ error: 'not subscribed' }, 404);
+        const vapid = await env.SUBS.get('vapid', 'json');
+        ctx.waitUntil((async () => {
+          await new Promise(r => setTimeout(r, 20000));
+          const status = await sendPush(sub, {
+            title: 'התראת ניסיון',
+            body: 'אם רואים את זה כשהטלפון נעול, ההתראות עובדות.',
+            tag: 'test',
+            url: './?tab=sport',
+          }, vapid, env.VAPID_SUBJECT, 600);
+          await log(env, { kind: 'test', host: new URL(sub.endpoint).hostname, status });
+        })());
+        return json({ ok: true });
+      }
+      if (req.method === 'GET' && path === '/stats') {
+        // No personal data: only how many phones are subscribed and recent send results.
+        const subs = await listSubscriptions(env);
+        const hosts = {};
+        for (const { sub } of subs) { const h = new URL(sub.endpoint).hostname; hosts[h] = (hosts[h] || 0) + 1; }
+        return json({ subscribed: subs.length, hosts, log: (await env.SUBS.get('log', 'json')) || [] });
       }
       if (req.method === 'GET' && path === '/') return json({ ok: true });
       return json({ error: 'not found' }, 404);
@@ -91,15 +117,25 @@ export async function announceGames(env, now) {
       tag: 'game-' + D.date + '-' + g.time,
       url: './?tab=sport',
     };
+    const statuses = [];
     for (const { key, sub } of subs) {
       try {
         const status = await sendPush(sub, payload, vapid, env.VAPID_SUBJECT, 30 * 60);
+        statuses.push(new URL(sub.endpoint).hostname + ' ' + status);
         if (status === 404 || status === 410) await env.SUBS.delete(key);
         else if (status < 300) sent++;
-      } catch (e) { /* one bad subscription must not stop the others */ }
+      } catch (e) { statuses.push('error ' + String(e && e.message || e).slice(0, 80)); }
     }
+    await log(env, { kind: 'game', game: D.date + ' ' + g.time, statuses });
   }
   return { sent };
+}
+
+// Keeps the last 30 send results (time, push service, HTTP status) for troubleshooting.
+async function log(env, entry) {
+  const list = (await env.SUBS.get('log', 'json')) || [];
+  list.unshift({ at: new Date().toISOString(), ...entry });
+  await env.SUBS.put('log', JSON.stringify(list.slice(0, 30)));
 }
 
 async function listSubscriptions(env) {

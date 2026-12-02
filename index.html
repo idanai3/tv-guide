@@ -47,6 +47,7 @@ header h1{font-size:clamp(34px,8vw,48px);line-height:1.05;margin:8px 0 4px;font-
 .alert span{font-size:19px;color:var(--soft)}
 .al-note{font-size:20px;font-weight:600;margin:0 4px 12px;color:var(--soft)}
 .al-note.good{color:var(--ok)}
+.test-btn{display:block;width:100%;min-height:60px;margin:0 0 14px;border-radius:16px;border:3px solid var(--blue);background:var(--bg);color:var(--blue);font-size:22px;font-weight:800}
 [role=switch]{flex:none;width:112px;height:60px;border-radius:40px;border:3px solid var(--soft);background:light-dark(#cfcfd4,#44444c);position:relative;padding:0}
 [role=switch]::after{content:"";position:absolute;top:5px;inset-inline-start:5px;width:44px;height:44px;border-radius:50%;background:#fff;box-shadow:0 2px 6px #0005;transition:inset-inline-start .2s}
 [role=switch][aria-checked=true]{background:var(--ok);border-color:var(--ok)}
@@ -102,6 +103,7 @@ header h1{font-size:clamp(34px,8vw,48px);line-height:1.05;margin:8px 0 4px;font-
     <button role="switch" id="sw" aria-checked="false" aria-labelledby="al-label"></button>
   </div>
   <p class="al-note" id="al-note" aria-live="polite" hidden></p>
+  <button class="test-btn" id="al-test" hidden>שליחת התראת ניסיון</button>
   <p class="note" id="sample2">נתוני דוגמה. הלוח האמיתי יעודכן כאן כל יום.</p>
   <div id="games"></div>
 </section>
@@ -223,7 +225,7 @@ async function pushUnsubscribe(){
 }
 function note(){
   const n=$('al-note'), on=sw.getAttribute('aria-checked')==='true';
-  n.hidden=!on; n.classList.toggle('good',pushOn);
+  n.hidden=!on; n.classList.toggle('good',pushOn); $('al-test').hidden=!(on&&pushOn);
   if(!on) return;
   const perm=('Notification' in window)?Notification.permission:'none';
   n.textContent = pushOn ? '✓ ההתראה תקפוץ בטלפון גם כשהאתר סגור.'
@@ -231,6 +233,15 @@ function note(){
     : perm==='denied' ? 'הטלפון חוסם התראות מהאתר הזה. אפשר לאשר אותן בהגדרות הטלפון. בינתיים התזכורת תופיע רק כשהאתר פתוח.'
     : 'התזכורת תופיע כשהאתר פתוח.';
 }
+$('al-test').onclick=async()=>{
+  const n=$('al-note');
+  try{const reg=await navigator.serviceWorker.ready; const sub=await reg.pushManager.getSubscription();
+    const r=sub&&await fetch(api+'/test',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({endpoint:sub.endpoint})});
+    if(r&&r.ok){n.textContent='עכשיו נעלו את הטלפון. בעוד 20 שניות תקפוץ התראת ניסיון.';return}
+    if(r&&r.status===404){pushOn=await pushSubscribe(false);}
+  }catch(e){}
+  n.textContent='לא הצלחנו לשלוח התראת ניסיון. כבו את המתג והדליקו אותו שוב.';
+};
 function say(text){$('toast-text').textContent=text;$('toast').classList.add('on');
   try{new AudioContext().resume().then(function(){})}catch(e){}
   if(!pushOn&&('Notification' in window)&&Notification.permission==='granted'){try{new Notification('תזכורת למשחק',{body:text})}catch(e){}}}

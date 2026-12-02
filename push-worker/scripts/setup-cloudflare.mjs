@@ -31,14 +31,26 @@ if (!ns) ns = (await cf('POST', '/storage/kv/namespaces', { title: 'tv-guide-pus
 console.log('KV namespace:', ns);
 fs.writeFileSync('wrangler.toml', fs.readFileSync('wrangler.toml', 'utf8').replace('KV_NAMESPACE_ID', ns));
 
-const vapid = await cf('GET', `/storage/kv/namespaces/${ns}/values/vapid`);
-if (vapid.status === 404) {
-  const form = new FormData();
-  form.append('value', JSON.stringify(await generateVapidKeys()));
-  form.append('metadata', '{}');
-  await cf('PUT', `/storage/kv/namespaces/${ns}/values/vapid`, form, undefined);
+// The stored keys must be a JSON object with publicKey and privateJwk. Anything else is replaced.
+const valid = v => { try { const o = JSON.parse(v); return !!(o.publicKey && o.privateJwk && o.privateJwk.d); } catch { return false; } };
+const vapidPath = `/storage/kv/namespaces/${ns}/values/vapid`;
+const current = await cf('GET', vapidPath);
+if (current.status === 200 && valid(current.text)) {
+  console.log('VAPID keys already exist');
+} else {
+  console.log(current.status === 200 ? 'Stored VAPID keys are invalid, replacing them' : 'No VAPID keys yet');
+  const keys = JSON.stringify(await generateVapidKeys());
+  await cf('PUT', vapidPath, keys, 'text/plain');
+  let ok = false;
+  for (let i = 0; i < 6 && !ok; i++) {
+    await new Promise(r => setTimeout(r, 5000));
+    const back = await cf('GET', vapidPath);
+    ok = back.status === 200 && back.text === keys;
+    if (!ok) console.log('Read back does not match yet:', back.status, back.text.slice(0, 60));
+  }
+  if (!ok) throw new Error('VAPID keys were not stored correctly');
   console.log('Created new VAPID keys');
-} else console.log('VAPID keys already exist');
+}
 
 let sub = (await cf('GET', '/workers/subdomain')).json?.result?.subdomain;
 if (!sub) {
