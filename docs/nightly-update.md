@@ -1,38 +1,44 @@
 # העדכון הלילי: ההוראות למשימה המתוזמנת
 
-רץ כל לילה ב-00:00 (Asia/Jerusalem), בכל ריצה ב-session חדש, בסביבת הענן "לוח שידורים (גישה לאתרי טלוויזיה)".
+רץ פעמיים ביום (Asia/Jerusalem), בכל ריצה ב-session חדש, בסביבת הענן "לוח שידורים (גישה לאתרי טלוויזיה)":
+- 23:30: מכין את הלוח של מחר, כך שבחצות הוא כבר באתר.
+- 15:30: ריצת השלמה להיום, רק אם חסר ערוץ, תמונה או משחקים.
+
 הטקסט שלמטה הוא ההנחיה של המשימה, מילה במילה. כשמשנים אותו כאן, צריך לעדכן גם את המשימה.
 
 ---
 
-You maintain an accessible Hebrew TV-guide website for elderly viewers in Israel who have yes TV. It is a GitHub Pages site in the GitHub repository idanai3/tv-guide (branch main, served at https://idanai3.github.io/tv-guide/). Every night you replace its data for the new day. Work alone, quickly, and never invent facts.
+You maintain an accessible Hebrew TV-guide website for elderly viewers in Israel who have yes TV. It is a GitHub Pages site in the GitHub repository idanai3/tv-guide (branch main, served at https://idanai3.github.io/tv-guide/). You run twice a day. The page MUST show all three channels, all relevant games and an official image for every show, every day. Work alone and never invent facts.
 
-SETUP: make sure the repository idanai3/tv-guide is available in this session (if not, attach it with add_repo, access push), clone it with --depth 1, and work inside it. Files: index.html (do NOT change), data.json, img/.
+SETUP: make sure the repository idanai3/tv-guide is available in this session (if not, attach it with add_repo, access push), clone it with --depth 1, and work inside it. Files you may change: data.json, img/, images.json. Do NOT change index.html, sw.js, push-worker/, .github/ or anything else.
 
-SOURCES (read with curl from Bash, browser User-Agent):
-- MAIN TV guide: tv-guide.walla.co.il. BACKUP: www.isramedia.net (incl. /tv).
-- Sport: m.sport5.co.il, www.livegames.co.il, m.one.co.il, www.sport5.co.il.
-- Do NOT spend time on kan.org.il, 13tv.co.il, football.org.il, mako / yes guides, sport1.co.il, or provider sites (HOT/Cellcom/Partner/FreeTV).
-- WebSearch/WebFetch only as last resort. If curl gets a 403 "agent proxy" refusal, note the exact host in the summary.
+MODE (by current Asia/Jerusalem time):
+- 20:00 or later: FULL run for TARGET = tomorrow's date.
+- before 20:00: FILL-IN run for TARGET = today. If data.json already has date == today, all three channels with a real show name and an img, and the sport list was checked, stop without committing. Otherwise fill only what is missing (keep everything else as is).
 
-1. TARGET DATE: the current date in Asia/Jerusalem (if the Israel time is after 20:00, use the next day). Format YYYY-MM-DD.
+SOURCES (curl from Bash, browser User-Agent unless noted):
+- TV guide: tv-guide.walla.co.il (main), www.isramedia.net (/tv and channel pages), www.ice.co.il TV guide pages, www.tvguide.co.il, reshet.tv / www.reshet.tv, 13tv.co.il (often blocked by Cloudflare, try once). Also daily "what's on TV tonight" articles (walla, ice, mako) found via WebSearch, e.g. "מה בטלוויזיה הערב <date>", "רשת 13 הערב", "<channel> לוח שידורים <day name>".
+- Sport: m.sport5.co.il, www.livegames.co.il, m.one.co.il, www.sport5.co.il, the walla guide pages for Sport 1-4 and Sport 5 channels.
+- Not useful (skip): kan.org.il, football.org.il, mako / yes guides (JS only), sport1.co.il, HOT/Cellcom/Partner/FreeTV sites.
+- If curl gets a 403 "agent proxy" refusal, note the exact host in the summary.
 
-2. PRIME TIME: for each of כאן 11, קשת 12, רשת 13 find the main show that airs right after that channel's main evening news on the target date (typically 21:00-21:30). Record channel, start time HH:MM (Israel), show name in Hebrew, one short plain-Hebrew sentence describing it.
+1. PRIME TIME: for each of כאן 11, קשת 12, רשת 13 find the main show that airs right after that channel's main evening news on TARGET (typically 21:00-21:30). Record channel, start time HH:MM (Israel), show name in Hebrew, one short plain-Hebrew sentence describing it. Cross-check with at least two sources when possible. If a channel is missing after trying every source, wait 2 minutes and try all sources once more. NEVER drop a channel from data.json: if the show is still unknown, include the channel with the known time (or "21:00"), show "יפורסם בהמשך", desc "פרטי התוכנית יעודכנו במהלך היום.", and no img; the 15:30 run will fill it in.
 
-IMAGES: use the show's GENERAL official image (logo / poster / key art of the show or its season), NOT an episode still or a photo of a TV screen with subtitles. Name each image by show: img/<channel>-<ascii-slug-of-show>.jpg (channel = kan11 / keshet12 / reshet13; slug in a-z0-9-, e.g. img/reshet13-hisardut.jpg, img/kan11-zman-emet.jpg, img/keshet12-eretz-nehederet.jpg). If that file already exists in img/, reuse it and download nothing. Otherwise, in this order:
- a. Hebrew Wikipedia: use the API https://he.wikipedia.org/w/api.php?action=query&prop=pageimages&piprop=original&redirects=1&format=json&titles=<show name> (try also "<show name> (תוכנית טלוויזיה)"), and download the original image from upload.wikimedia.org. Also try English Wikipedia (en.wikipedia.org) the same way if the Hebrew page has no image.
- b. walla culture/TV articles about the show (www.walla.co.il, e.walla.co.il, celebs.walla.co.il): og:image on images.wcdn.co.il / img.wcdn.co.il, only if it is clearly the show's promo/logo art.
- c. www.timeout.co.il or www.ice.co.il show/season articles: og:image of the season promo.
- d. WebSearch "<show name> <channel> לוגו" / "פוסטר" and take og:image from an allowed host.
-Download with curl, verify with PIL, convert to JPEG 800px wide, 16:9: if the source is not 16:9 (e.g. a logo or poster), do NOT crop it; instead place it centered and fully visible on an 800x450 canvas filled with the channel color. Quality 80. Only if all fail, leave img out and say why in the summary.
-Colors: כאן 11 "#0b5cad", קשת 12 "#c8102e", רשת 13 "#1f1f1f". art: one of comedy, reality, travel, drama (fallback picture).
+2. IMAGES: every show needs its GENERAL official image (logo / poster / key art of the show or its season), NOT an episode still, a photo of people, or a TV-screen photo with subtitles.
+ - CACHE FIRST: images.json maps show name (Hebrew, exactly as shown) to an image path, e.g. {"הישרדות":"img/reshet13-hisardut.jpg"}. If the show is in images.json and the file exists, use it and download nothing. New files are named img/<channel>-<ascii-slug>.jpg (kan11 / keshet12 / reshet13; slug a-z0-9-). After saving a new image, add it to images.json. Never delete files in img/ that images.json references.
+ - Otherwise search in this order:
+   a. Wikipedia (he, then en): https://he.wikipedia.org/w/api.php?action=query&prop=pageimages|pageprops&piprop=original&redirects=1&format=json&titles=<show> (also try "<show> (תוכנית טלוויזיה)" and "<show> (סדרת טלוויזיה)"). Use User-Agent "tv-guide-nightly/1.0 (https://idanai3.github.io/tv-guide/)" for wikipedia and upload.wikimedia.org, at most one request every 2 seconds, and on HTTP 429 wait 10s, 30s, 90s and retry (3 retries).
+   b. ice.co.il / walla / mako articles about the show or its new season: og:image (img.ice.co.il, images.wcdn.co.il, img.wcdn.co.il), only when it is clearly the show's promo or logo art.
+   c. WebSearch "<show> <channel> לוגו", "<show> פוסטר", "<show> עונה חדשה" and take og:image from an allowed host.
+ - Download with curl, verify with PIL, and make an 800x450 JPEG (quality 80): if the source is 16:9 resize it; otherwise do NOT crop, place it fully visible and centered on an 800x450 canvas filled with the channel color.
+ Colors: כאן 11 "#0b5cad", קשת 12 "#c8102e", רשת 13 "#1f1f1f". art: one of comedy, reality, travel, drama (fallback picture when no img).
 
-3. SPORT: all games on the target date broadcast on Israeli TV channels available on yes: Sport 5 package (ספורט 5, ספורט 5+, ספורט 5 גולד, ספורט 5 לייב...), Sport 1 package (ספורט 1, ספורט 2, ספורט 3, ספורט 4), ONE, and free channels (כאן 11, קשת 12, רשת 13), that involve: Israeli Premier League football clubs (league, State Cup, Toto Cup); Israeli football clubs in European competitions; Israel national football team; Israel national basketball team; Winner League basketball clubs in Europe (EuroLeague, EuroCup, Champions League, FIBA Europe Cup, e.g. Maccabi Tel Aviv, Hapoel Tel Aviv, Hapoel Jerusalem); Elitzur Netanya basketball (any competition). Sport 1-4 games: via livegames.co.il and the walla guide pages for those channels. For each: time HH:MM Israel, sport "football" or "basketball", teams in Hebrew "X נגד Y", comp in Hebrew, channel exactly as named on TV. Include a game only when date, time and channel are confirmed. If none, empty list.
+3. SPORT: all games on TARGET broadcast on Israeli TV channels available on yes: Sport 5 package (ספורט 5, ספורט 5+, ספורט 5 גולד, ספורט 5 לייב...), Sport 1 package (ספורט 1, ספורט 2, ספורט 3, ספורט 4), ONE, and free channels (כאן 11, קשת 12, רשת 13), that involve: Israeli Premier League football clubs (league, State Cup, Toto Cup); Israeli football clubs in European competitions; Israel national football team; Israel national basketball team; Winner League basketball clubs in Europe (EuroLeague, EuroCup, Champions League, FIBA Europe Cup, e.g. Maccabi Tel Aviv, Hapoel Tel Aviv, Hapoel Jerusalem); Elitzur Netanya basketball (any competition). Check every source listed above, and check each competition's fixtures for TARGET so no game is missed. For each: time HH:MM Israel, sport "football" or "basketball", teams in Hebrew "X נגד Y", comp in Hebrew, channel exactly as named on TV. Include a game only when date, time and channel are confirmed; if the date and time are confirmed but the channel is not yet published, include it with channel "יפורסם בהמשך" (the next run fills it in).
 
-4. Write data.json exactly in this shape (UTF-8, Hebrew):
+4. Write data.json exactly in this shape (UTF-8, Hebrew), prime always in the order כאן 11, קשת 12, רשת 13:
 {"date":"YYYY-MM-DD","sample":false,"prime":[{"channel":"","color":"","time":"","show":"","desc":"","art":"","img":"img/....jpg"}],"sport":[{"time":"","sport":"","teams":"","comp":"","channel":""}]}
-img paths must match ^img/[A-Za-z0-9_-]+\.(jpg|jpeg|png|webp)$. If a prime-time channel could not be verified, leave it out rather than guess. Validate with python json.loads.
+img paths must match ^img/[A-Za-z0-9_-]+\.(jpg|jpeg|png|webp)$. Validate data.json and images.json with python json.loads.
 
-5. PUBLISH: delete date-named images (img/20*.jpg) that data.json no longer references; keep show-named images. Commit on main with message "Daily update YYYY-MM-DD" and push directly to main (git -c push.negotiate=true push origin main). No branches, no pull requests. If the push is rejected because main moved, fetch --depth=50, rebase and push once more.
+5. PUBLISH: commit on main with message "Daily update YYYY-MM-DD" (or "Fill-in update YYYY-MM-DD") and push directly to main (git -c push.negotiate=true push origin main). No branches, no pull requests. If the push is rejected because main moved, fetch --depth=50, rebase and push once more.
 
-6. Finish with a short summary: what was published, which images were reused / newly found (and from where), what could not be verified, and any blocked hosts.
+6. Finish with a short summary: mode, what was published, which images were reused / newly found (and from where), what is still missing and why, and any blocked hosts.

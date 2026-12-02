@@ -142,7 +142,7 @@ const at = t => new Date(D.date+'T'+t+':00'+israelOffset(D.date));
 $('date').textContent = new Intl.DateTimeFormat('he-IL',{weekday:'long',day:'numeric',month:'long',timeZone:'Asia/Jerusalem'}).format(at('12:00'));
 if(!D.sample){$('sample1').hidden=true;$('sample2').hidden=true}
 const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jerusalem'}).format(new Date());
-$('stale').hidden = D.date===today;
+$('stale').hidden = D.date>=today;
 
 // Show pictures: drawn per type, in the channel's colour
 function art(kind,color){
