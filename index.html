@@ -45,6 +45,8 @@ header h1{font-size:clamp(34px,8vw,48px);line-height:1.05;margin:8px 0 4px;font-
 .alert{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px 20px;border-radius:22px;border:3px solid var(--line);margin:18px 0 8px;background:var(--card)}
 .alert b{font-size:26px;display:block;line-height:1.2}
 .alert span{font-size:19px;color:var(--soft)}
+.al-note{font-size:20px;font-weight:600;margin:0 4px 12px;color:var(--soft)}
+.al-note.good{color:var(--ok)}
 [role=switch]{flex:none;width:112px;height:60px;border-radius:40px;border:3px solid var(--soft);background:light-dark(#cfcfd4,#44444c);position:relative;padding:0}
 [role=switch]::after{content:"";position:absolute;top:5px;inset-inline-start:5px;width:44px;height:44px;border-radius:50%;background:#fff;box-shadow:0 2px 6px #0005;transition:inset-inline-start .2s}
 [role=switch][aria-checked=true]{background:var(--ok);border-color:var(--ok)}
@@ -99,6 +101,7 @@ header h1{font-size:clamp(34px,8vw,48px);line-height:1.05;margin:8px 0 4px;font-
     <div><b id="al-label">התראה לפני כל משחק</b><span>רבע שעה לפני שהמשחק מתחיל</span></div>
     <button role="switch" id="sw" aria-checked="false" aria-labelledby="al-label"></button>
   </div>
+  <p class="al-note" id="al-note" aria-live="polite" hidden></p>
   <p class="note" id="sample2">נתוני דוגמה. הלוח האמיתי יעודכן כאן כל יום.</p>
   <div id="games"></div>
 </section>
@@ -188,13 +191,49 @@ function show(which){
   store.set('tab',which); scrollTo({top:0});
 }
 $('t-prime').onclick=()=>show('prime'); $('t-sport').onclick=()=>show('sport');
-if(store.get('tab')==='sport') show('sport');
+if(new URLSearchParams(location.search).get('tab')==='sport'||store.get('tab')==='sport') show('sport');
 
-// Alerts
-const sw=$('sw'); let timers=[]; let canNotify=false;
+// Alerts. When the push service is set up (push-config.json), the phone gets a real notification
+// about 15 minutes before each game, even when the site is closed. A reminder inside the open page
+// is always kept as well.
+const sw=$('sw'); let timers=[]; let pushOn=false;
+const hasPush='serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+let api=null;
+const pushReady = hasPush ? fetch('push-config.json',{cache:'no-store'}).then(r=>r.ok?r.json():null)
+  .then(c=>{if(c&&/^https:\/\/[\w.-]+$/.test(String(c.api).replace(/\/$/,''))){api=String(c.api).replace(/\/$/,'');return navigator.serviceWorker.register('sw.js')}})
+  .catch(()=>{}) : Promise.resolve();
+function keyBytes(b){b=b.replace(/-/g,'+').replace(/_/g,'/');const s=atob(b+'==='.slice((b.length+3)%4));return Uint8Array.from(s,c=>c.charCodeAt(0))}
+async function pushSubscribe(welcome){
+  await pushReady; if(!api) return false;
+  const reg=await navigator.serviceWorker.ready;
+  let sub=await reg.pushManager.getSubscription();
+  if(!sub){const k=await (await fetch(api+'/vapid')).json();
+    sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:keyBytes(k.publicKey)});}
+  const r=await fetch(api+'/subscribe',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({subscription:sub.toJSON(),welcome})});
+  return r.ok;
+}
+async function pushUnsubscribe(){
+  await pushReady; if(!api) return;
+  const reg=await navigator.serviceWorker.getRegistration(); const sub=reg&&await reg.pushManager.getSubscription();
+  if(!sub) return;
+  fetch(api+'/unsubscribe',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({endpoint:sub.endpoint})}).catch(()=>{});
+  sub.unsubscribe().catch(()=>{});
+}
+function note(){
+  const n=$('al-note'), on=sw.getAttribute('aria-checked')==='true';
+  n.hidden=!on; n.classList.toggle('good',pushOn);
+  if(!on) return;
+  const perm=('Notification' in window)?Notification.permission:'none';
+  n.textContent = pushOn ? '✓ ההתראה תקפוץ בטלפון גם כשהאתר סגור.'
+    : (isIOS&&!standalone) ? 'כדי שההתראה תקפוץ גם כשהאתר סגור, צריך להוסיף את האתר למסך הבית (כפתור השיתוף, ואז "הוספה למסך הבית"), לפתוח אותו משם ולהדליק את המתג שוב.'
+    : perm==='denied' ? 'הטלפון חוסם התראות מהאתר הזה. אפשר לאשר אותן בהגדרות הטלפון. בינתיים התזכורת תופיע רק כשהאתר פתוח.'
+    : 'התזכורת תופיע כשהאתר פתוח.';
+}
 function say(text){$('toast-text').textContent=text;$('toast').classList.add('on');
   try{new AudioContext().resume().then(function(){})}catch(e){}
-  if(canNotify){try{new Notification('תזכורת למשחק',{body:text})}catch(e){}}}
+  if(!pushOn&&('Notification' in window)&&Notification.permission==='granted'){try{new Notification('תזכורת למשחק',{body:text})}catch(e){}}}
 $('toast-ok').onclick=()=>$('toast').classList.remove('on');
 function schedule(on){
   timers.forEach(clearTimeout); timers=[];
@@ -204,13 +243,21 @@ function schedule(on){
 }
 function setSwitch(on){
   sw.setAttribute('aria-checked',on);
-  store.set('alerts',on?'1':'0'); schedule(on);
+  store.set('alerts',on?'1':'0'); schedule(on); note();
 }
 sw.onclick=async()=>{
   const on=sw.getAttribute('aria-checked')!=='true'; setSwitch(on);
-  if(on && 'Notification' in window){try{canNotify=(await Notification.requestPermission())==='granted'}catch(e){canNotify=false}}
+  if(!on){pushOn=false;note();pushUnsubscribe();return}
+  if(!('Notification' in window)) return;
+  let perm='default';
+  try{perm=await Notification.requestPermission()}catch(e){}
+  if(perm==='granted'&&hasPush){try{pushOn=await pushSubscribe(true)}catch(e){pushOn=false}}
+  note();
 };
-if(store.get('alerts')==='1') setSwitch(true);
+if(store.get('alerts')==='1'){
+  setSwitch(true);
+  if(hasPush&&Notification.permission==='granted') pushSubscribe(false).then(ok=>{pushOn=ok;note()}).catch(()=>{});
+}
 
 }
 }

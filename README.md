@@ -14,6 +14,10 @@
 | `manifest.webmanifest`, `icon-*.png` | אייקון ושם לקיצור במסך הבית. |
 | `scripts/make_icons.py` | יוצר את האייקונים: `python3 scripts/make_icons.py .` |
 | `docs/nightly-update.md` | ההוראות של העדכון הלילי. |
+| `sw.js` | Service worker שמציג את התראות המשחקים גם כשהאתר סגור. לא שומר שום דבר במטמון. |
+| `push-config.json` | הכתובת של שירות ההתראות. נכתב אוטומטית על ידי ה-workflow. |
+| `push-worker/` | שירות ההתראות (Cloudflare Worker, חינם). |
+| `.github/workflows/push-worker.yml` | מפרסם את `push-worker/` ל-Cloudflare בכל שינוי בו. |
 
 ## העדכון הלילי
 
@@ -28,3 +32,23 @@
 ```
 
 אם `date` שונה מהתאריך של היום, מוצגת בראש העמוד הודעה צהובה שהלוח לא עודכן.
+
+## התראות לפני משחקים (Web Push)
+
+כשמדליקים את המתג בלשונית הספורט ומאשרים התראות, הטלפון נרשם לשירות ההתראות. מיד מגיעה התראת "ההתראות פועלות", ומאז בערך רבע שעה לפני כל משחק ב-`data.json` קופצת התראה, גם כשהאתר סגור והטלפון נעול.
+
+- אנדרואיד (Chrome): עובד גם מהדפדפן וגם מהקיצור במסך הבית.
+- אייפון (iOS 16.4 ומעלה): עובד רק מהקיצור במסך הבית. בספארי רגיל האתר מסביר איך להוסיף אותו.
+- אם השירות עוד לא הוגדר, או שההתראות חסומות, המתג ממשיך לעבוד כמו קודם: תזכורת בתוך האתר כשהוא פתוח.
+
+איך זה עובד: `push-worker/` רץ ב-Cloudflare Workers (תוכנית חינמית). הוא שומר את המנויים ב-KV, וכל 5 דקות קורא את `data.json` מהאתר ושולח התראה למשחקים שמתחילים בתוך 16 הדקות הקרובות, פעם אחת לכל משחק. מפתחות VAPID נוצרים פעם אחת על ידי ה-workflow ונשמרים ב-KV. בדיקות: `cd push-worker && npm ci && npm test`.
+
+### הגדרה חד-פעמית
+
+1. נרשמים בחינם ל-Cloudflare: https://dash.cloudflare.com/sign-up
+2. מעתיקים את ה-Account ID (בדף הבית של החשבון, "Account details", או בתפריט ליד שם החשבון: "Copy account ID").
+3. יוצרים API Token: https://dash.cloudflare.com/profile/api-tokens, "Create Token", התבנית "Edit Cloudflare Workers", בוחרים את החשבון, "Continue to summary", "Create Token", ומעתיקים.
+4. ב-GitHub: https://github.com/idanai3/tv-guide/settings/secrets/actions, "New repository secret", פעמיים:
+   - `CLOUDFLARE_ACCOUNT_ID` עם ה-Account ID
+   - `CLOUDFLARE_API_TOKEN` עם ה-Token
+5. מריצים את ה-workflow "Deploy push alerts": https://github.com/idanai3/tv-guide/actions/workflows/push-worker.yml, "Run workflow". בסוף הוא כותב את `push-config.json` לאתר, ומשם המתג משתמש בהתראות האמיתיות.
