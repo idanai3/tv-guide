@@ -14,6 +14,8 @@ self.addEventListener('push', e => {
     lang: 'he',
     dir: 'rtl',
     requireInteraction: true,
+    renotify: true,
+    vibrate: [400, 150, 400, 150, 400],
     data: { url: d.url || './?tab=sport' },
   }));
 });
