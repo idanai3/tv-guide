@@ -49,9 +49,6 @@ header h1{font-size:clamp(34px,8vw,48px);line-height:1.05;margin:8px 0 4px;font-
 [role=switch]::after{content:"";position:absolute;top:5px;inset-inline-start:5px;width:44px;height:44px;border-radius:50%;background:#fff;box-shadow:0 2px 6px #0005;transition:inset-inline-start .2s}
 [role=switch][aria-checked=true]{background:var(--ok);border-color:var(--ok)}
 [role=switch][aria-checked=true]::after{inset-inline-start:57px}
-.onbox{display:none;padding:16px 20px;border-radius:18px;background:light-dark(#e7f5ec,#12301f);margin-bottom:8px}
-.onbox.show-it{display:block}
-.big-btn{min-height:64px;width:100%;border-radius:18px;border:3px solid var(--ok);background:var(--bg);font-size:24px;font-weight:600;margin-top:10px}
 .game{display:grid;grid-template-columns:auto 1fr;gap:6px 20px;padding:20px;border-radius:22px;border:2px solid var(--line);margin:14px 0;background:var(--card);align-items:center}
 .game .time{grid-row:span 2;align-self:start;padding-top:4px}
 .teams{font-size:30px;font-weight:800;line-height:1.2}
@@ -101,11 +98,6 @@ header h1{font-size:clamp(34px,8vw,48px);line-height:1.05;margin:8px 0 4px;font-
   <div class="alert">
     <div><b id="al-label">התראה לפני כל משחק</b><span>רבע שעה לפני שהמשחק מתחיל</span></div>
     <button role="switch" id="sw" aria-checked="false" aria-labelledby="al-label"></button>
-  </div>
-  <div class="onbox" id="onbox">
-    <div id="ontext">ההתראות פועלות. כל עוד המסך הזה פתוח, תופיע הודעה גדולה רבע שעה לפני כל משחק.</div>
-    <button class="big-btn" id="cal" hidden>שמירת כל המשחקים ביומן הטלפון</button>
-    <div id="calmsg" class="note"></div>
   </div>
   <p class="note" id="sample2">נתוני דוגמה. הלוח האמיתי יעודכן כאן כל יום.</p>
   <div id="games"></div>
@@ -211,7 +203,7 @@ function schedule(on){
     if(ms>0 && ms<864e5) timers.push(setTimeout(()=>say(`בעוד רבע שעה: ${g.teams}, בערוץ ${g.channel}`),ms));}
 }
 function setSwitch(on){
-  sw.setAttribute('aria-checked',on); $('onbox').classList.toggle('show-it',on);
+  sw.setAttribute('aria-checked',on);
   store.set('alerts',on?'1':'0'); schedule(on);
 }
 sw.onclick=async()=>{
@@ -220,27 +212,6 @@ sw.onclick=async()=>{
 };
 if(store.get('alerts')==='1') setSwitch(true);
 
-// Phone calendar file: each game with a reminder 15 minutes before
-const z=d=>d.toISOString().replace(/[-:]/g,'').replace(/\.\d+/,'');
-function ics(){
-  const L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//tv-guide//he','CALSCALE:GREGORIAN'];
-  games.forEach((g,i)=>{const s=at(g.time);if(s.getTime()<Date.now())return;
-    L.push('BEGIN:VEVENT','UID:'+D.date+'-'+i+'@tv-guide','DTSTAMP:'+z(new Date()),'DTSTART:'+z(s),'DTEND:'+z(new Date(s.getTime()+2*3600e3)),
-      'SUMMARY:'+g.teams+' - '+g.channel,'DESCRIPTION:'+g.comp+'. משודר בערוץ '+g.channel,
-      'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:בעוד רבע שעה: '+g.teams+' בערוץ '+g.channel,'TRIGGER:-PT15M','END:VALARM','END:VEVENT')});
-  L.push('END:VCALENDAR'); return L.join('\r\n');
-}
-(async()=>{
-  let dl = null;
-  if(window.claude && window.claude.use){try{dl=await window.claude.use('downloads')}catch(e){dl=null}}
-  if(!dl) dl={save:async({filename,data})=>{const u=URL.createObjectURL(data);const a=document.createElement('a');a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000)}};
-  $('cal').hidden=false;
-  $('cal').onclick=async()=>{
-    try{await dl.save({filename:'משחקים-היום.ics',data:new Blob([ics()],{type:'text/calendar'})});
-      $('calmsg').textContent='הקובץ נשמר. פותחים אותו בטלפון ולוחצים "הוסף", והטלפון יזכיר רבע שעה לפני כל משחק.'}
-    catch(e){$('calmsg').textContent='השמירה לא הצליחה. אפשר לנסות שוב.'}
-  };
-})();
 }
 }
 </script>
