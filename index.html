@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>מה משודר היום</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, warm, plain; a big printed TV guide for a grandparent's coffee table
+   IDEA: the newspaper TV listings page, one channel per big block, times hanging large
+   PICTURE: three illustrated show posters (stage lights, screens) in each channel's colour
+   COLOUR and TYPE: white paper, near-black ink, deep royal blue for the active tab, channel colours as flat fields; Rubik 22px body, 44px times
+   LAYOUT: two huge tabs on top, one calm column of big cards, nothing else to press */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e0e12);--ink:light-dark(#111111,#f5f5f5);--soft:light-dark(#3b3b3b,#d6d6d6);--line:light-dark(#d4d4d4,#3a3a42);--card:light-dark(#f4f4f6,#1a1a21);--blue:light-dark(#0a3fa8,#6ea0ff);--onblue:light-dark(#ffffff,#0e0e12);--ok:light-dark(#0b6b2f,#5fd68b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:22px/1.45 Rubik,Arial,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,[role=switch]:focus-visible{outline:5px solid #f2b705;outline-offset:3px}
+.wrap{max-width:760px;margin:0 auto;padding:16px max(4vw,14px) 60px}
+header h1{font-size:clamp(34px,8vw,48px);line-height:1.05;margin:8px 0 4px;font-weight:800}
+.date{font-size:26px;color:var(--soft);margin:0 0 18px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:12px;position:sticky;top:0;background:var(--bg);padding:10px 0;z-index:5}
+.tab{min-height:96px;border:4px solid var(--blue);border-radius:22px;background:var(--bg);font-size:clamp(28px,7vw,36px);font-weight:800;color:var(--blue);display:flex;align-items:center;justify-content:center;gap:12px}
+.tab[aria-selected=true]{background:var(--blue);color:var(--onblue)}
+.tab svg{width:40px;height:40px;flex:none}
+.note{font-size:18px;color:var(--soft);margin:14px 2px}
+.show{border-radius:26px;overflow:hidden;margin:22px 0;background:var(--card);border:2px solid var(--line)}
+.show .pic{display:block;width:100%;aspect-ratio:16/9;height:auto}
+.show .body{padding:18px 22px 22px}
+.chan{display:inline-block;font-size:28px;font-weight:800;color:#fff;padding:4px 18px;border-radius:12px}
+.row{display:flex;align-items:baseline;gap:16px;flex-wrap:wrap;margin-top:10px}
+.time{font-size:46px;font-weight:800;white-space:nowrap;line-height:1}
+.title{font-size:34px;font-weight:800;line-height:1.15;margin:6px 0 4px}
+.desc{margin:6px 0 0;color:var(--soft)}
+.alert{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px 20px;border-radius:22px;border:3px solid var(--line);margin:18px 0 8px;background:var(--card)}
+.alert b{font-size:26px;display:block;line-height:1.2}
+.alert span{font-size:19px;color:var(--soft)}
+[role=switch]{flex:none;width:112px;height:60px;border-radius:40px;border:3px solid var(--soft);background:light-dark(#cfcfd4,#44444c);position:relative;padding:0}
+[role=switch]::after{content:"";position:absolute;top:5px;inset-inline-start:5px;width:44px;height:44px;border-radius:50%;background:#fff;box-shadow:0 2px 6px #0005;transition:inset-inline-start .2s}
+[role=switch][aria-checked=true]{background:var(--ok);border-color:var(--ok)}
+[role=switch][aria-checked=true]::after{inset-inline-start:57px}
+.onbox{display:none;padding:16px 20px;border-radius:18px;background:light-dark(#e7f5ec,#12301f);margin-bottom:8px}
+.onbox.show-it{display:block}
+.big-btn{min-height:64px;width:100%;border-radius:18px;border:3px solid var(--ok);background:var(--bg);font-size:24px;font-weight:600;margin-top:10px}
+.game{display:grid;grid-template-columns:auto 1fr;gap:6px 20px;padding:20px;border-radius:22px;border:2px solid var(--line);margin:14px 0;background:var(--card);align-items:center}
+.game .time{grid-row:span 2;align-self:start;padding-top:4px}
+.teams{font-size:30px;font-weight:800;line-height:1.2}
+.comp{font-size:20px;color:var(--soft)}
+.gchan{grid-column:1/-1;display:flex;align-items:center;gap:12px;font-size:26px;font-weight:600}
+.gchan i{font-style:normal;background:var(--ink);color:var(--bg);padding:4px 16px;border-radius:12px;font-weight:800}
+.game.next{border:4px solid var(--blue)}
+.game.next .flag{display:block}
+.flag{display:none;grid-column:1/-1;font-size:20px;font-weight:800;color:var(--blue)}
+.game.past{opacity:.5}
+.game.past .flag{display:block;color:var(--soft)}
+.toast{position:fixed;inset-inline:12px;bottom:16px;z-index:9;background:#f2b705;color:#111;border-radius:22px;padding:20px 22px;font-size:26px;font-weight:800;box-shadow:0 8px 30px #0006;display:none}
+.toast.on{display:block}
+.toast button{display:block;margin-top:12px;min-height:56px;width:100%;border-radius:14px;border:0;background:#111;color:#fff;font-size:22px}
+.stale{font-size:24px;font-weight:800;background:#f2b705;color:#111;border-radius:18px;padding:14px 18px;margin:0 0 12px}
+.empty{font-size:26px;text-align:center;padding:40px 10px;color:var(--soft)}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){[role=switch]::after{transition:none}}
+@media(max-width:420px){body{font-size:20px}.time{font-size:40px}.teams{font-size:26px}.title{font-size:30px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>מה משודר היום</h1>
+  <p class="date" id="date">&nbsp;</p>
+  <p class="stale" id="stale" hidden>שימו לב: הלוח הזה לא עודכן להיום, ולכן ייתכן שהוא לא נכון.</p>
+</header>
+
+<div class="tabs" role="tablist" aria-label="בחירת רשימה">
+  <button class="tab" role="tab" id="t-prime" aria-controls="p-prime" aria-selected="true">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><rect x="3" y="7" width="34" height="23" rx="4" fill="none" stroke="currentColor" stroke-width="4"/><path d="M13 36h14" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg>
+    פריים טיים
+  </button>
+  <button class="tab" role="tab" id="t-sport" aria-controls="p-sport" aria-selected="false">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="16" fill="none" stroke="currentColor" stroke-width="4"/><path d="M20 12l7 5-3 8h-8l-3-8z" fill="currentColor"/></svg>
+    ספורט
+  </button>
+</div>
+
+<section id="p-prime" role="tabpanel" aria-labelledby="t-prime">
+  <p class="note" id="sample1">נתוני דוגמה. הלוח האמיתי יעודכן כאן כל יום.</p>
+  <div id="prime"></div>
+</section>
+
+<section id="p-sport" role="tabpanel" aria-labelledby="t-sport" hidden>
+  <div class="alert">
+    <div><b id="al-label">התראה לפני כל משחק</b><span>רבע שעה לפני שהמשחק מתחיל</span></div>
+    <button role="switch" id="sw" aria-checked="false" aria-labelledby="al-label"></button>
+  </div>
+  <div class="onbox" id="onbox">
+    <div id="ontext">ההתראות פועלות. כל עוד המסך הזה פתוח, תופיע הודעה גדולה רבע שעה לפני כל משחק.</div>
+    <button class="big-btn" id="cal" hidden>שמירת כל המשחקים ביומן הטלפון</button>
+    <div id="calmsg" class="note"></div>
+  </div>
+  <p class="note" id="sample2">נתוני דוגמה. הלוח האמיתי יעודכן כאן כל יום.</p>
+  <div id="games"></div>
+</section>
+</div>
+
+<div class="toast" id="toast" role="alert" aria-live="assertive"><div id="toast-text"></div><button id="toast-ok">הבנתי</button></div>
+
+<script id="data" type="application/json">
+{"date":"2026-12-02","sample":true,
+"prime":[
+ {"channel":"כאן 11","color":"#0b5cad","time":"21:00","show":"קופה ראשית","desc":"קומדיה על עובדי סניף סופרמרקט.","art":"comedy"},
+ {"channel":"קשת 12","color":"#c8102e","time":"21:15","show":"חתונמי","desc":"זוגות שנפגשים לראשונה מתחת לחופה.","art":"reality"},
+ {"channel":"רשת 13","color":"#1f1f1f","time":"21:10","show":"המירוץ למיליון","desc":"זוגות מתחרים במסע מסביב לעולם.","art":"travel"}
+],
+"sport":[
+ {"time":"19:00","sport":"football","teams":"הפועל באר שבע נגד מכבי נתניה","comp":"גביע הטוטו","channel":"ספורט 5"},
+ {"time":"20:00","sport":"basketball","teams":"הפועל ירושלים נגד ולנסיה","comp":"יורוקאפ","channel":"ספורט 5+"},
+ {"time":"20:30","sport":"basketball","teams":"אליצור נתניה נגד מכבי ראשון לציון","comp":"ליגה לאומית בכדורסל","channel":"ספורט 1"},
+ {"time":"21:00","sport":"football","teams":"מכבי חיפה נגד הפועל תל אביב","comp":"ליגת העל","channel":"ספורט 5"},
+ {"time":"21:45","sport":"football","teams":"מכבי תל אביב נגד פורטו","comp":"הליגה האירופית","channel":"ספורט 2"}
+]}
+</script>
+<script>
+{
+const FALLBACK = JSON.parse(document.getElementById('data').textContent);
+fetch('data.json',{cache:'no-store'}).then(r=>r.ok?r.json():Promise.reject()).catch(()=>FALLBACK).then(D=>{if(!D||!Array.isArray(D.prime)||!Array.isArray(D.sport))D=FALLBACK;start(D)});
+function start(D){
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $ = id => document.getElementById(id);
+const store = {get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+
+// Israel time: UTC+2 in winter, UTC+3 in summer (late March to late October)
+function israelOffset(dateStr){const m=+dateStr.slice(5,7);return (m>=4&&m<=10)?'+03:00':'+02:00'}
+const at = t => new Date(D.date+'T'+t+':00'+israelOffset(D.date));
+
+$('date').textContent = new Intl.DateTimeFormat('he-IL',{weekday:'long',day:'numeric',month:'long',timeZone:'Asia/Jerusalem'}).format(at('12:00'));
+if(!D.sample){$('sample1').hidden=true;$('sample2').hidden=true}
+const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jerusalem'}).format(new Date());
+$('stale').hidden = D.date===today;
+
+// Show pictures: drawn per type, in the channel's colour
+function art(kind,color){
+  const lights='<g opacity=".55">'+[0,1,2,3,4].map(i=>`<path d="M${60+i*120} 0 L${20+i*120} 300 L${110+i*120} 300 Z" fill="#fff" opacity="${.08+i%2*.07}"/>`).join('')+'</g>';
+  let fg='';
+  if(kind==='reality') fg='<path d="M320 120c-30-40-95-20-90 30 5 45 90 90 90 90s85-45 90-90c5-50-60-70-90-30z" fill="#fff"/><circle cx="160" cy="250" r="30" fill="#ffffff55"/><circle cx="480" cy="240" r="22" fill="#ffffff55"/>';
+  else if(kind==='travel') fg='<circle cx="320" cy="170" r="95" fill="none" stroke="#fff" stroke-width="10"/><path d="M225 170h190M320 75c-50 50-50 140 0 190M320 75c50 50 50 140 0 190" fill="none" stroke="#fff" stroke-width="8"/><path d="M430 90l70-25-20 30z" fill="#ffd400"/>';
+  else if(kind==='comedy') fg='<rect x="200" y="95" width="240" height="160" rx="22" fill="#fff"/><circle cx="275" cy="160" r="14" fill="'+color+'"/><circle cx="365" cy="160" r="14" fill="'+color+'"/><path d="M265 200q55 45 110 0" fill="none" stroke="'+color+'" stroke-width="12" stroke-linecap="round"/>';
+  else fg='<rect x="190" y="90" width="260" height="170" rx="20" fill="none" stroke="#fff" stroke-width="12"/><path d="M290 140v70l60-35z" fill="#fff"/>';
+  return `<svg class="pic" viewBox="0 0 640 360" role="img" aria-hidden="true"><defs><linearGradient id="g${esc(kind)}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${esc(color)}"/><stop offset="1" stop-color="#000" stop-opacity=".9"/></linearGradient></defs><rect width="640" height="360" fill="${esc(color)}"/><rect width="640" height="360" fill="url(#g${esc(kind)})" opacity=".55"/>${lights}${fg}<rect y="300" width="640" height="60" fill="#0005"/></svg>`;
+}
+
+$('prime').innerHTML = D.prime.length ? D.prime.map(p=>`
+<article class="show">
+  ${p.img && /^img\/[\w-]+\.(jpg|jpeg|png|webp)$/.test(p.img) ? `<img class="pic" src="${esc(p.img)}" alt="${esc(p.show)}" style="object-fit:cover" onerror="this.style.display='none'">` : art(p.art,/^#[0-9a-f]{3,6}$/i.test(p.color)?p.color:'#333')}
+  <div class="body">
+    <span class="chan" style="background:${/^#[0-9a-f]{3,6}$/i.test(p.color)?p.color:'#333'}">${esc(p.channel)}</span>
+    <div class="row"><span class="time">${esc(p.time)}</span></div>
+    <h2 class="title">${esc(p.show)}</h2>
+    <p class="desc">${esc(p.desc||'')}</p>
+  </div>
+</article>`).join('') : '<p class="empty">עדיין אין לוח לערב הזה.</p>';
+
+const ball = s => s==='basketball'
+ ? '<svg viewBox="0 0 40 40" width="34" height="34" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="#e8742a"/><path d="M3 20h34M20 3v34M8 8c8 7 8 17 0 24M32 8c-8 7-8 17 0 24" stroke="#111" stroke-width="2.5" fill="none"/></svg>'
+ : '<svg viewBox="0 0 40 40" width="34" height="34" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="#fff" stroke="#111" stroke-width="2.5"/><path d="M20 12l7 5-3 8h-8l-3-8z" fill="#111"/></svg>';
+
+const games = D.sport.slice().sort((a,b)=>a.time.localeCompare(b.time));
+function renderGames(){
+  const now = Date.now(); let nextSet=false;
+  $('games').innerHTML = games.length ? games.map(g=>{
+    const t=at(g.time).getTime(); let cls='', flag='';
+    if(t+2*3600e3<now){cls='past';flag='המשחק הסתיים'}
+    else if(!nextSet && t>now-2*3600e3){nextSet=true;cls='next';flag=t<=now?'משודר עכשיו':'המשחק הבא'}
+    return `<article class="game ${cls}">
+      <span class="flag">${flag}</span>
+      <span class="time">${esc(g.time)}</span>
+      <div class="teams">${esc(g.teams)}</div>
+      <div class="comp">${ball(g.sport)} ${esc(g.comp)}</div>
+      <div class="gchan">ערוץ: <i>${esc(g.channel)}</i></div>
+    </article>`}).join('') : '<p class="empty">היום אין משחקים.</p>';
+}
+renderGames(); setInterval(renderGames,60e3);
+
+// Tabs
+function show(which){
+  for(const n of ['prime','sport']){$('t-'+n).setAttribute('aria-selected',n===which);$('p-'+n).hidden=n!==which}
+  store.set('tab',which); scrollTo({top:0});
+}
+$('t-prime').onclick=()=>show('prime'); $('t-sport').onclick=()=>show('sport');
+if(store.get('tab')==='sport') show('sport');
+
+// Alerts
+const sw=$('sw'); let timers=[]; let canNotify=false;
+function say(text){$('toast-text').textContent=text;$('toast').classList.add('on');
+  try{new AudioContext().resume().then(function(){})}catch(e){}
+  if(canNotify){try{new Notification('תזכורת למשחק',{body:text})}catch(e){}}}
+$('toast-ok').onclick=()=>$('toast').classList.remove('on');
+function schedule(on){
+  timers.forEach(clearTimeout); timers=[];
+  if(!on) return;
+  for(const g of games){const ms=at(g.time).getTime()-15*60e3-Date.now();
+    if(ms>0 && ms<864e5) timers.push(setTimeout(()=>say(`בעוד רבע שעה: ${g.teams}, בערוץ ${g.channel}`),ms));}
+}
+function setSwitch(on){
+  sw.setAttribute('aria-checked',on); $('onbox').classList.toggle('show-it',on);
+  store.set('alerts',on?'1':'0'); schedule(on);
+}
+sw.onclick=async()=>{
+  const on=sw.getAttribute('aria-checked')!=='true'; setSwitch(on);
+  if(on && 'Notification' in window){try{canNotify=(await Notification.requestPermission())==='granted'}catch(e){canNotify=false}}
+};
+if(store.get('alerts')==='1') setSwitch(true);
+
+// Phone calendar file: each game with a reminder 15 minutes before
+const z=d=>d.toISOString().replace(/[-:]/g,'').replace(/\.\d+/,'');
+function ics(){
+  const L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//tv-guide//he','CALSCALE:GREGORIAN'];
+  games.forEach((g,i)=>{const s=at(g.time);if(s.getTime()<Date.now())return;
+    L.push('BEGIN:VEVENT','UID:'+D.date+'-'+i+'@tv-guide','DTSTAMP:'+z(new Date()),'DTSTART:'+z(s),'DTEND:'+z(new Date(s.getTime()+2*3600e3)),
+      'SUMMARY:'+g.teams+' - '+g.channel,'DESCRIPTION:'+g.comp+'. משודר בערוץ '+g.channel,
+      'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:בעוד רבע שעה: '+g.teams+' בערוץ '+g.channel,'TRIGGER:-PT15M','END:VALARM','END:VEVENT')});
+  L.push('END:VCALENDAR'); return L.join('\r\n');
+}
+(async()=>{
+  let dl = null;
+  if(window.claude && window.claude.use){try{dl=await window.claude.use('downloads')}catch(e){dl=null}}
+  if(!dl) dl={save:async({filename,data})=>{const u=URL.createObjectURL(data);const a=document.createElement('a');a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000)}};
+  $('cal').hidden=false;
+  $('cal').onclick=async()=>{
+    try{await dl.save({filename:'משחקים-היום.ics',data:new Blob([ics()],{type:'text/calendar'})});
+      $('calmsg').textContent='הקובץ נשמר. פותחים אותו בטלפון ולוחצים "הוסף", והטלפון יזכיר רבע שעה לפני כל משחק.'}
+    catch(e){$('calmsg').textContent='השמירה לא הצליחה. אפשר לנסות שוב.'}
+  };
+})();
+}
+}
+</script>
+</body>
+</html>
