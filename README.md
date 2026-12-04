@@ -14,6 +14,7 @@
 | `manifest.webmanifest`, `icon-*.png` | אייקון ושם לקיצור במסך הבית. |
 | `scripts/make_icons.py` | יוצר את האייקונים: `python3 scripts/make_icons.py .` |
 | `docs/nightly-update.md` | ההוראות של העדכון הלילי. |
+| `scripts/check_sport.py` | בודק את רשימת המשחקים ב-`data.json` מול לוח השידורים של ערוץ הספורט (משחקים חסרים, ערוץ או שעה שונים): `python3 scripts/check_sport.py` |
 | `sw.js` | Service worker שמציג את התראות המשחקים גם כשהאתר סגור. לא שומר שום דבר במטמון. |
 | `push-config.json` | הכתובת של שירות ההתראות. נכתב אוטומטית על ידי ה-workflow. |
 | `push-worker/` | שירות ההתראות (Cloudflare Worker, חינם). |
