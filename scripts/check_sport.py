@@ -6,7 +6,8 @@ Usage: python3 scripts/check_sport.py [data.json] [--date YYYY-MM-DD]
 Sport 5's sheet (https://www.sport5.co.il/Ajax/GetBroadcastSheetData.aspx?date=DD/MM/YYYY)
 lists every Sport 5 channel and also Sport 1-4 and ONE, by day. The script:
   1. prints every in-scope game the sheet has for the date (Israeli Premier League,
-     State Cup, Toto Cup, Israel national teams, Israeli clubs in Europe, Elitzur Netanya),
+     State Cup, Toto Cup, Israel national teams, Israeli clubs in Europe, Elitzur Netanya,
+     Bnei Yehuda Tel Aviv football in any competition, e.g. Liga Leumit),
   2. flags each such game that is missing from data.json,
   3. flags a game in data.json whose channel or time disagrees with the sheet.
 
@@ -62,6 +63,8 @@ def norm_channel(s):
 
 def in_scope(text):
     t = norm(text)
+    if "בני יהודה" in t and "כדורגל" in t and "נוער" not in t and "נשים" not in t:
+        return True  # Bnei Yehuda Tel Aviv football, any competition (Liga Leumit, cup)
     if "ליגת העל ווינר בכדורגל" in t or "ליגת העל בכדורגל:" in t:
         return "נוער" not in t
     if any(k in t for k in ("גביע המדינה", "גביע הטוטו", "נבחרת ישראל")):
