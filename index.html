@@ -53,8 +53,9 @@ header h1{font-size:clamp(34px,8vw,48px);line-height:1.05;margin:8px 0 4px;font-
 .game .time{grid-row:span 2;align-self:start;padding-top:4px}
 .teams{font-size:30px;font-weight:800;line-height:1.2}
 .comp{font-size:20px;color:var(--soft)}
-.gchan{grid-column:1/-1;display:flex;align-items:center;gap:12px;font-size:26px;font-weight:600}
+.gchan{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;font-size:26px;font-weight:600}
 .gchan i{font-style:normal;background:var(--ink);color:var(--bg);padding:4px 16px;border-radius:12px;font-weight:800}
+.gchan b{font-weight:800;white-space:nowrap}
 .game.next{border:4px solid var(--blue)}
 .game.next .flag{display:block}
 .flag{display:none;grid-column:1/-1;font-size:20px;font-weight:800;color:var(--blue)}
@@ -167,6 +168,10 @@ const ball = s => s==='basketball'
  ? '<svg viewBox="0 0 40 40" width="34" height="34" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="#e8742a"/><path d="M3 20h34M20 3v34M8 8c8 7 8 17 0 24M32 8c-8 7-8 17 0 24" stroke="#111" stroke-width="2.5" fill="none"/></svg>'
  : '<svg viewBox="0 0 40 40" width="34" height="34" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="#fff" stroke="#111" stroke-width="2.5"/><path d="M20 12l7 5-3 8h-8l-3-8z" fill="#111"/></svg>';
 
+// Channel numbers on the yes remote (yes.co.il sports guide, 20.10.2026). A name that is not here shows without a number.
+const YES = {'ספורט 1':51,'ספורט 2':52,'ספורט 3':53,'ספורט 4':54,'ספורט 6':64,'ספורט 5':55,'ספורט 5+':56,'ספורט 5 גולד':57,'ספורט 5 לייב':58,'ספורט 5+ לייב':58,'ספורט 5 סטארס':59,'5max':60,'ספורט 5 מקס':60,'one':50};
+const yesNumber = c => YES[String(c).trim().toLowerCase().replace(/\s*פלוס/,'+').replace(/\s+/g,' ')];
+
 const games = D.sport.slice().sort((a,b)=>a.time.localeCompare(b.time));
 function renderGames(){
   const now = Date.now(); let nextSet=false;
@@ -179,7 +184,7 @@ function renderGames(){
       <span class="time">${esc(g.time)}</span>
       <div class="teams">${esc(g.teams)}</div>
       <div class="comp">${ball(g.sport)} ${esc(g.comp)}</div>
-      <div class="gchan">ערוץ: <i>${esc(g.channel)}</i></div>
+      <div class="gchan">${yesNumber(g.channel)?`<i>${esc(g.channel)}</i> <b>ערוץ ${yesNumber(g.channel)}</b>`:`ערוץ: <i>${esc(g.channel)}</i>`}</div>
     </article>`}).join('') : '<p class="empty">היום אין משחקים.</p>';
 }
 renderGames(); setInterval(renderGames,60e3);
